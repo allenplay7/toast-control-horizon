@@ -11,5 +11,13 @@ popups are hidden by default. Progress and recipe unlocks are unaffected.
 - License: MIT
 - Scope: filtering only. No game patch, client rebuild, or server installation.
 
+## Horizon mod API limitations
+
+Horizon lets this mod filter new toasts by category before they enter the
+queue. The public API doesn't expose queue clearing, position, stacking,
+appearance, animation, or duration. That's why the standalone release
+doesn't carry the Java mod's visual controls, class-name filters, or
+clear-all shortcut.
+
 Original mod by Shadows-of-Fire (Brennan Ward).
 https://github.com/Shadows-of-Fire/Toast-Control

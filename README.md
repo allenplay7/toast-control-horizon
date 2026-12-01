@@ -19,8 +19,21 @@ all toasts or all four standard categories. System notices include resource-pack
 and backup messages. The now-playing filter doesn't stop music or hide the
 pause menu's song label.
 
-This edition filters new toasts. It does not clear toasts already on screen or
-change their position, animation, opacity, or timing.
+## Horizon mod API limitations
+
+This port uses Horizon's public `toast_add` hook. It can identify a toast by
+its category and cancel it before it enters the queue. It cannot clear toasts
+that are already queued or visible. The public hook also doesn't expose toast
+position, stacking or slot count, backgrounds or opacity, animation, or
+display duration. In-place updates to existing recipe and system toasts
+don't fire a new add event.
+
+The Java mod's class-name filter and clear-all hotkey aren't available in this
+edition. Horizon exposes toast categories rather than Java classes, and
+provides no public way to clear the queue. The stock client handles all
+rendering and timing for toasts that aren't blocked.
+
+[Horizon toast hook reference](https://github.com/c4m1r/horizon-minecraft/blob/1b5101404f39196c540433be43606a7811fc8105/docs/modding/src/how-to/client/toast-notifications.md)
 
 ## Compatibility and build
 
