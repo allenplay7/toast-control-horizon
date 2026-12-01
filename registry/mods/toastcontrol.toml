@@ -1,0 +1,21 @@
+# Draft. Fill in the port maintainer's GitHub account and public source repository.
+id = "toastcontrol"
+kind = "mod"
+repo = "allenplay7/toast-control-horizon"
+name = "Toast Control"
+summary = "Choose which toast notifications appear. Client-only with no Horizon patch or rebuild."
+description = "Filters advancement, recipe, tutorial, system and now-playing toasts using Horizon's WebAssembly mod API. Open Mods > Toast Control > Config to change filters. It does not change advancement progress, recipe unlocks, toast appearance, or timing. Based on Toast Control by Shadows-of-Fire (Brennan Ward)."
+owners = ["allenplay7"]
+owner_ids = [94701352]
+license = "MIT"
+icon = "icons/toastcontrol.png"
+categories = ["utility"]
+tags = ["notifications", "toasts", "quality-of-life"]
+
+[[versions]]
+version = "0.1.0"
+published = "YYYY-MM-DD"
+game = "26.3"
+file = "toastcontrol-0.1.0.hmod"
+sha256 = "64bd7536f0be8d2893091fdd6b5b363062c6b2e77c6c5aab1de7c2a49a821c68"
+changelog = "Initial client-only WebAssembly release with configurable toast filtering."

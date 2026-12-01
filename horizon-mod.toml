@@ -1,0 +1,12 @@
+id = "toastcontrol"
+name = "Toast Control"
+version = "0.1.0"
+description = "Choose which toast notifications appear. Client-only and works without patching Horizon."
+authors = []
+credits = "Based on Toast Control by Shadows-of-Fire (Brennan Ward)."
+license = "MIT"
+license_url = "https://github.com/Shadows-of-Fire/Toast-Control/blob/7ff041c7bb4a5bb113f3bea0568f9e986b800af9/LICENSE"
+homepage = "https://github.com/Shadows-of-Fire/Toast-Control"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
