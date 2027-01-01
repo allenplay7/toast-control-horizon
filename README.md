@@ -15,7 +15,7 @@ server-side install.
 3. Start Horizon. Open **Mods > Toast Control > Config** to change the filters.
 
 The mod hides advancement, recipe and tutorial popups by default. System, music and other mods'
-popups remain on. You can change each category independently or block
+popups remain on. You can change each filter group independently or block
 all toasts or all four standard categories. System notices include resource-pack
 and backup messages. The music and other toasts filter also hides notifications added by
 mods; it does not stop music or hide the pause menu's song label.

@@ -34,6 +34,25 @@ impl ConfigClientHost for Client {
 fn compiled_toast_control_runs_through_the_unmodified_wasm_dispatch() {
     test_stack::on_guest_stack(|| {
         mod_api::__private::initialize().unwrap();
+        let std = std::fs::read(std::env::var_os("TOAST_CONTROL_WASM_STD").unwrap()).unwrap();
+        let old_path = std::env::var_os("TOAST_CONTROL_OLD_HMOD").unwrap();
+        let old_path = std::path::Path::new(&old_path);
+        let old = load(
+            &std,
+            vec![WasmPackage {
+                manifest: Package::read(old_path).unwrap().manifest,
+                module: Package::read_wasm(old_path).unwrap(),
+            }],
+        );
+        assert_eq!(old.manifests().len(), 0);
+        assert_eq!(old.refused.len(), 1);
+        assert_eq!(old.refused[0].0, "toastcontrol");
+        let reason = old.refused[0].1.to_string();
+        assert!(
+            reason.contains("rebuild"),
+            "old package was refused for an unexpected reason: {reason}"
+        );
+        println!("Published 0.1.0 refused as expected: {reason}");
         let path = std::env::var_os("TOAST_CONTROL_HMOD").unwrap();
         let path = std::path::Path::new(&path);
         let manifest = Package::read(path).unwrap().manifest;
@@ -46,7 +65,7 @@ fn compiled_toast_control_runs_through_the_unmodified_wasm_dispatch() {
             vec![],
         );
         let loaded = load(
-            &std::fs::read(std::env::var_os("TOAST_CONTROL_WASM_STD").unwrap()).unwrap(),
+            &std,
             vec![WasmPackage {
                 manifest,
                 module: Package::read_wasm(path).unwrap(),
@@ -114,7 +133,10 @@ fn compiled_toast_control_runs_through_the_unmodified_wasm_dispatch() {
 
             // Each explicit switch is tested with every other setting off.
             for (key, expected) in [
-                ("block_advancements", [true, false, false, false, false, false]),
+                (
+                    "block_advancements",
+                    [true, false, false, false, false, false],
+                ),
                 ("block_recipes", [false, true, false, false, false, false]),
                 ("block_tutorial", [false, false, true, false, false, false]),
                 ("block_system", [false, false, false, true, false, false]),

@@ -23,4 +23,5 @@ with ZipFile(package) as archive:
     wasm = archive.read("mod.wasm")
     assert wasm[:8] == b"\x00asm\x01\x00\x00\x00"
     assert hashlib.sha512(wasm).hexdigest() == manifest["wasm"]["sha512"]
+    assert manifest["wasm"]["toolchain"].startswith("1.99.1 ")
 print("Verified client WASM manifest, SHA-512, ZIP CRCs and MIT notice.")

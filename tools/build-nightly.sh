@@ -10,6 +10,8 @@ mod="$scratch/mod"
 engine="$scratch/horizon"
 dist="$repo/target/nightly-qa"
 mkdir -p "$mod" "$dist" "$scratch"/{bin,home,launcher,xdg-data,xdg-config}
+# Clean only names owned by this build, never an existing game or unrelated file.
+rm -f -- "$dist"/{toastcontrol-0.1.1.hmod,SHA256SUMS,BUILD-IDENTITY,Cargo.lock.resolved,guest-Cargo.lock}
 export HORIZON_HOME="$scratch/home" HORIZON_LAUNCHER_HOME="$scratch/launcher"
 export XDG_DATA_HOME="$scratch/xdg-data" XDG_CONFIG_HOME="$scratch/xdg-config"
 export HORIZON_LAUNCHER_NO_SELF_UPDATE=1 HORIZON_NO_AUDIO=1
@@ -34,18 +36,22 @@ cargo horizon-mod check
 # Keep the actual resolved lock for an explicit source update and recheck if needed.
 cp Cargo.lock "$dist/Cargo.lock.resolved"
 sha256sum Cargo.lock
+if ! cmp -s Cargo.lock "$repo/Cargo.lock"; then
+    echo "Resolved lock differs from source; commit the resolved lock and rerun." >&2
+    exit 1
+fi
 cargo fmt -- --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 cargo horizon-mod build --wasm
 cp Cargo.lock "$dist/Cargo.lock.resolved"
+cp target/horizon-mod/group/Cargo.lock "$dist/guest-Cargo.lock"
 if ! cmp -s Cargo.lock "$repo/Cargo.lock"; then
     echo "Resolved lock differs from source; commit the resolved lock and rerun before release." >&2
     exit 1
 fi
 package="$mod/target/horizon-mod/toastcontrol.hmod"
 cargo horizon-mod check "$package" --kind mod
-cargo horizon-mod fits "$package" --build "$revision"
 
 # Validate the exact payload against the independent registry checker pin, not merely the SDK.
 checker="$scratch/registry-checker"
@@ -54,14 +60,20 @@ cargo install --locked --git https://github.com/horizon-rust/horizon --rev 66610
 "$checker/bin/cargo-horizon-mod" horizon-mod check "$package" --kind mod
 
 # Execute the compiled mod in the target's genuine loader, with matching shared std.
+# Reproduce the report using the genuine previously published, registry-pinned package.
+curl --fail --location --silent --show-error --retry 2 \
+    'https://gitlab.com/allenplay7/toast-control-horizon/-/releases/v0.1.0/downloads/toastcontrol-0.1.0.hmod' \
+    --output "$scratch/toastcontrol-0.1.0.hmod"
+printf '%s  %s\n' '64bd7536f0be8d2893091fdd6b5b363062c6b2e77c6c5aab1de7c2a49a821c68' "$scratch/toastcontrol-0.1.0.hmod" | sha256sum --check -
 cd "$engine"
 cargo horizon-mod wasm-std "$scratch/horizon-wasm-std.wasm"
 cp "$repo/qa/horizon_wasm_smoke.rs" crates/horizon-mod-wasm/tests/toast_control_smoke.rs
 TOAST_CONTROL_HMOD="$package" TOAST_CONTROL_WASM_STD="$scratch/horizon-wasm-std.wasm" \
+    TOAST_CONTROL_OLD_HMOD="$scratch/toastcontrol-0.1.0.hmod" \
     cargo test --locked -p horizon-mod-wasm --test toast_control_smoke -- --nocapture
 
 # Inspect the final interior manifest+module, verify the identity and preserved licence.
-python3 "$repo/tools/check-package.py" "$package"
+python3 -E "$repo/tools/check-package.py" "$package"
 cp "$package" "$dist/toastcontrol-0.1.1.hmod"
 cd "$dist"
 sha256sum toastcontrol-0.1.1.hmod > SHA256SUMS

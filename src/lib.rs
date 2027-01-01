@@ -108,10 +108,7 @@ mod tests {
         ] {
             assert!(!blocks(kind, |key| (key == filter.key).then_some(false)));
         }
-        assert_eq!(
-            KINDS.map(|kind| blocks(kind, |_| Some(false))),
-            [false; 6]
-        );
+        assert_eq!(KINDS.map(|kind| blocks(kind, |_| Some(false))), [false; 6]);
     }
 
     #[test]
