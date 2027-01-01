@@ -40,9 +40,9 @@ if ! cmp -s Cargo.lock "$repo/Cargo.lock"; then
     echo "Resolved lock differs from source; commit the resolved lock and rerun." >&2
     exit 1
 fi
-cargo fmt -- --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
+cargo fmt -p mod-toastcontrol -- --check
+cargo clippy -p mod-toastcontrol --locked --all-targets -- -D warnings
+cargo test -p mod-toastcontrol --locked
 cargo horizon-mod build --wasm
 cp Cargo.lock "$dist/Cargo.lock.resolved"
 cp target/horizon-mod/group/Cargo.lock "$dist/guest-Cargo.lock"

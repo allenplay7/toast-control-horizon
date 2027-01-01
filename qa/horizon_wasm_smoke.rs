@@ -49,7 +49,11 @@ fn compiled_toast_control_runs_through_the_unmodified_wasm_dispatch() {
         assert_eq!(old.refused[0].0, "toastcontrol");
         let reason = old.refused[0].1.to_string();
         assert!(
-            reason.contains("rebuild"),
+            matches!(
+                &old.refused[0].1,
+                horizon_mod_wasm::Refusal::Denied { call }
+                    if call == "ClientHost::clipboard_text" || call == "ClientHost::set_clipboard_text"
+            ),
             "old package was refused for an unexpected reason: {reason}"
         );
         println!("Published 0.1.0 refused as expected: {reason}");
