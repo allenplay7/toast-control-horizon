@@ -1,0 +1,113 @@
+name: Publish verified Toast Control 0.1.1
+on:
+  push:
+    branches: [publish-toastcontrol-v0.1.1]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'allenplay7/toast-control-horizon' && github.ref == 'refs/heads/publish-toastcontrol-v0.1.1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: allenplay7/toast-control-horizon
+      RUN_ID: "53080748593"
+      ARTIFACT_ID: "18377748968"
+      EXPECTED_SOURCE: 1ec73f26f30cde63832e6d44d1e9cc915ec61cb7
+      EXPECTED_ENGINE: b7fad5b4222906033b3a3621924169e9256b1eee
+      EXPECTED_ZIP: 89b8aead163b6fa4a80ecfb53b9bc61bb960bed360a4bb7676b2eab13f818f67
+      EXPECTED_PACKAGE: f98d6262d87fe73c1a8135c0cb8f7ae8fbb12f54b0f79190eab81bbdd262128c
+    steps:
+      - name: Verify source, exact successful workflow, and immutable artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" > toast-run.json
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID" > toast-artifact.json
+          gh api "repos/$GH_REPO/git/ref/heads/main" > toast-main.json
+          gh api repos/horizon-rust/horizon/releases/tags/nightly > toast-nightly.json
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          r = json.loads(Path('toast-run.json').read_text())
+          a = json.loads(Path('toast-artifact.json').read_text())
+          main = json.loads(Path('toast-main.json').read_text())
+          nightly = json.loads(Path('toast-nightly.json').read_text())
+          assert r['id'] == int(os.environ['RUN_ID'])
+          assert r['conclusion'] == 'success' and r['status'] == 'completed'
+          assert r['head_sha'] == os.environ['EXPECTED_SOURCE']
+          assert r['head_branch'] == 'nightly-26.4.1-toast-fix'
+          assert r['head_repository']['full_name'] == os.environ['GH_REPO']
+          assert r['event'] == 'push'
+          assert a['id'] == int(os.environ['ARTIFACT_ID']) and not a['expired']
+          assert a['name'] == 'toastcontrol-nightly-qa'
+          assert a['workflow_run']['id'] == r['id']
+          assert a['workflow_run']['head_sha'] == r['head_sha']
+          assert a['digest'] == 'sha256:' + os.environ['EXPECTED_ZIP']
+          assert main['object']['sha'] == os.environ['EXPECTED_SOURCE']
+          assert nightly['target_commitish'] == os.environ['EXPECTED_ENGINE']
+          PY
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > toast-artifact.zip
+          printf '%s  toast-artifact.zip\n' "$EXPECTED_ZIP" | sha256sum --check -
+          mkdir toast-validated
+          python3 - <<'PY'
+          import hashlib, os, tomllib, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('toast-artifact.zip') as z:
+              expected = {'BUILD-IDENTITY', 'Cargo.lock.resolved', 'guest-Cargo.lock', 'SHA256SUMS', 'toastcontrol-0.1.1.hmod'}
+              assert set(z.namelist()) == expected and len(z.namelist()) == len(expected)
+              assert z.testzip() is None
+              identity = dict(line.split('=', 1) for line in z.read('BUILD-IDENTITY').decode().splitlines())
+              assert identity == {'source': os.environ['EXPECTED_SOURCE'], 'engine': os.environ['EXPECTED_ENGINE']}
+              package = z.read('toastcontrol-0.1.1.hmod')
+              assert len(package) == 1769152 and hashlib.sha256(package).hexdigest() == os.environ['EXPECTED_PACKAGE']
+              sums = z.read('SHA256SUMS')
+              assert sums.decode() == os.environ['EXPECTED_PACKAGE'] + '  toastcontrol-0.1.1.hmod\n'
+              output = Path('toast-validated')
+              (output/'toastcontrol-0.1.1.hmod').write_bytes(package)
+              (output/'SHA256SUMS').write_bytes(sums)
+          with zipfile.ZipFile('toast-validated/toastcontrol-0.1.1.hmod') as z:
+              assert z.testzip() is None
+              m = tomllib.loads(z.read('horizon-mod.toml').decode())
+              assert (m['id'],m['version'],m['side'],m['license'],m['api']) == ('toastcontrol','0.1.1','client','MIT','0.2')
+              wasm = z.read('mod.wasm')
+              assert wasm[:8] == bytes.fromhex('0061736d01000000')
+              assert hashlib.sha512(wasm).hexdigest() == m['wasm']['sha512']
+          PY
+      - name: Publish exact tested files; never overwrite a release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          # Both a pre-existing release and a tag are blockers. Network/API failures are not absence.
+          for endpoint in "releases/tags/v0.1.1" "git/ref/tags/v0.1.1"; do
+            if gh api --include "repos/$GH_REPO/$endpoint" > toast-existing.txt 2>&1; then
+              echo "Release/tag already exists; refusing overwrite."
+              exit 1
+            else
+              grep -Eq '^HTTP/[0-9.]+ 404([[:space:]]|$)' toast-existing.txt
+            fi
+          done
+          cat > toast-release-notes.md <<'NOTES'
+          ## Toast Control 0.1.1
+          Rebuilt for Horizon Nightly 2026-12-31 (Minecraft 26.4.1, API 0.2, engine b7fad5b4222906033b3a3621924169e9256b1eee). Fixes the outdated SDK clipboard-import rejection reported in horizon-rust/horizon-mods#4402. Maintains existing settings and defaults; mod-added notifications follow the existing other category.
+          
+          Client-only WebAssembly mod. Configure under Mods > Toast Control > Config. No change to progression, recipes, or already queued toasts.
+          
+          The pinned official SDK, registry package checker, unit tests, and production WASM loader/dispatch regression passed. The exact package was independently re-tested against the signed nightly's shipped WASM standard library. Rendered gameplay, Windows client and settings persistence after a full client restart were not tested.
+          
+          [Build and QA](https://github.com/allenplay7/toast-control-horizon/actions/runs/53080748593)
+          
+          MIT. Original Toast Control by Shadows-of-Fire (Brennan Ward).
+          NOTES
+          test "$(gh api repos/horizon-rust/horizon/releases/tags/nightly --jq .target_commitish)" = "$EXPECTED_ENGINE"
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$EXPECTED_SOURCE"
+          gh release create v0.1.1 --target "$EXPECTED_SOURCE" --title "Toast Control 0.1.1 — Horizon 26.4.1" --notes-file toast-release-notes.md --latest toast-validated/toastcontrol-0.1.1.hmod toast-validated/SHA256SUMS
+          mkdir toast-hosted
+          gh release download v0.1.1 --pattern 'toastcontrol-0.1.1.hmod' --pattern 'SHA256SUMS' --dir toast-hosted
+          cmp toast-hosted/toastcontrol-0.1.1.hmod toast-validated/toastcontrol-0.1.1.hmod
+          cmp toast-hosted/SHA256SUMS toast-validated/SHA256SUMS
+          (cd toast-hosted && sha256sum --check SHA256SUMS)
