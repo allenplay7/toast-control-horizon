@@ -1,6 +1,6 @@
 [package]
 name = "mod-toastcontrol"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -9,6 +9,6 @@ publish = false
 horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
 
 [package.metadata.horizon]
-sdk = "1b5101404f39196c540433be43606a7811fc8105"
+sdk = "b7fad5b4222906033b3a3621924169e9256b1eee"
 
 [workspace]

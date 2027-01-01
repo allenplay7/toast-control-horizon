@@ -71,41 +71,53 @@ impl Hooks for ToastControl {
 mod tests {
     use super::*;
 
-    const KINDS: [ToastKind; 5] = [
+    const KINDS: [ToastKind; 6] = [
         ToastKind::Advancement,
         ToastKind::Recipe,
         ToastKind::Tutorial,
         ToastKind::System,
         ToastKind::Other,
+        ToastKind::Mod,
     ];
 
     #[test]
     fn defaults_match_toast_control() {
         assert_eq!(
             KINDS.map(|kind| blocks(kind, |_| None)),
-            [true, true, true, false, false]
+            [true, true, true, false, false, false]
         );
     }
 
     #[test]
-    fn each_family_can_be_changed_independently() {
+    fn category_switches_preserve_the_existing_grouping() {
         for (index, filter) in [ADVANCEMENT, RECIPE, TUTORIAL, SYSTEM, OTHER]
             .into_iter()
             .enumerate()
         {
             assert_eq!(
                 KINDS.map(|kind| blocks(kind, |key| Some(key == filter.key))),
-                std::array::from_fn(|candidate| candidate == index),
+                std::array::from_fn(|candidate| {
+                    candidate == index || (index == 4 && candidate == 5)
+                }),
             );
         }
-        assert!(!blocks(ToastKind::Recipe, |key| (key == RECIPE.key)
-            .then_some(false)));
+        for (kind, filter) in [
+            (ToastKind::Advancement, ADVANCEMENT),
+            (ToastKind::Recipe, RECIPE),
+            (ToastKind::Tutorial, TUTORIAL),
+        ] {
+            assert!(!blocks(kind, |key| (key == filter.key).then_some(false)));
+        }
+        assert_eq!(
+            KINDS.map(|kind| blocks(kind, |_| Some(false))),
+            [false; 6]
+        );
     }
 
     #[test]
     fn global_filters_override_individual_preferences() {
         let block = |filter: Filter| KINDS.map(|kind| blocks(kind, |key| Some(key == filter.key)));
-        assert_eq!(block(ALL), [true; 5]);
-        assert_eq!(block(STANDARD), [true, true, true, true, false]);
+        assert_eq!(block(ALL), [true; 6]);
+        assert_eq!(block(STANDARD), [true, true, true, true, false, false]);
     }
 }

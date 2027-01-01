@@ -12,5 +12,5 @@
   "toastcontrol.setting.block_system": "Block system toasts",
   "toastcontrol.setting.block_system.tooltip": "Hide system notices, including backup and resource-pack messages.",
   "toastcontrol.setting.block_other": "Block music and other toasts",
-  "toastcontrol.setting.block_other.tooltip": "Hide now-playing popups and any toast outside the standard categories. This does not stop music or hide the song label on the pause screen."
+  "toastcontrol.setting.block_other.tooltip": "Hide now-playing popups, notifications from other mods, and any toast outside the standard categories. This does not stop music or hide the song label on the pause screen."
 }

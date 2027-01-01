@@ -1,6 +1,6 @@
 id = "toastcontrol"
 name = "Toast Control"
-version = "0.1.0"
+version = "0.1.1"
 description = "Choose which toast notifications appear. Client-only and works without patching Horizon."
 authors = []
 credits = "Based on Toast Control by Shadows-of-Fire (Brennan Ward)."

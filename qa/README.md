@@ -1,17 +1,15 @@
 # Headless runtime verification
 
-This test uses the unmodified Horizon wasm loader and generated toast
-dispatcher. Copy `horizon_wasm_smoke.rs` to the pinned Horizon checkout as
-`crates/horizon-mod-wasm/tests/toast_control_smoke.rs`.
+`bash tools/build-nightly.sh` builds and checks 0.1.1, then compiles this
+test against the exact target Horizon checkout. It uses the unmodified
+production WASM loader and generated toast dispatcher, not a mock WASM
+interpreter.
 
-After building this mod, generate the pinned game's shared WebAssembly standard
-library with `cargo horizon-mod wasm-std /absolute/path/to/wasm-std.wasm`. From
-the checked-out workspace, run:
+The fixture checks six toast kinds, each explicit setting, defaults,
+disabled mod behaviour and unchanged title/description. The script
+generates the target game's shared WebAssembly standard library using the
+same pinned tool as the game. It does not require Minecraft resources.
 
-```sh
-TOAST_CONTROL_HMOD=/absolute/path/to/toastcontrol-0.1.0.hmod \
-TOAST_CONTROL_WASM_STD=/absolute/path/to/wasm-std.wasm \
-cargo test --locked -p horizon-mod-wasm --test toast_control_smoke
-```
-
-No Minecraft installation is needed for this test.
+This is headless admission-hook evidence, not a rendered or interactive
+game test; it cannot alone verify config persistence, toast visual
+behaviour or actual recipe and advancement progress.

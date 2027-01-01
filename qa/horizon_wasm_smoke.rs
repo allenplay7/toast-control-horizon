@@ -1,6 +1,4 @@
 //! Sandbox smoke test for the compiled third-party package.
-#[path = "support/no_hooks.rs"]
-mod no_hooks;
 #[path = "../src/test_stack.rs"]
 mod test_stack;
 
@@ -13,6 +11,7 @@ use mod_api::{PackageInfo, PackageKind, Side, Text, ToastKind};
 struct Client {
     disabled: bool,
     override_key: Option<(&'static str, bool)>,
+    all_off: bool,
 }
 impl mod_api::Host for Client {}
 mod_api::impl_host_areas!(Client, except(config));
@@ -27,12 +26,14 @@ impl ConfigClientHost for Client {
     fn setting_bool(&self, key: &str) -> Option<bool> {
         self.override_key
             .and_then(|(k, value)| (key == k).then_some(value))
+            .or_else(|| self.all_off.then_some(false))
     }
 }
 
 #[test]
 fn compiled_toast_control_runs_through_the_unmodified_wasm_dispatch() {
     test_stack::on_guest_stack(|| {
+        mod_api::__private::initialize().unwrap();
         let path = std::env::var_os("TOAST_CONTROL_HMOD").unwrap();
         let path = std::path::Path::new(&path);
         let manifest = Package::read(path).unwrap().manifest;
@@ -52,8 +53,9 @@ fn compiled_toast_control_runs_through_the_unmodified_wasm_dispatch() {
             }],
         );
         assert!(loaded.refused.is_empty(), "{:?}", loaded.refused);
+        assert_eq!(loaded.manifests().len(), 1);
         loaded.initialize(&[info]).unwrap();
-        mod_api::testing::with_mods(loaded.mods.into(), || {
+        mod_api::testing::with_mods(loaded.into_mods().into(), || {
             mod_api::__private::install_parts(
                 mod_api::__private::mods(),
                 &mod_api::__private::part_tests::rule_schema(),
@@ -74,6 +76,7 @@ fn compiled_toast_control_runs_through_the_unmodified_wasm_dispatch() {
                     "missing {key}"
                 );
             }
+            mod_api::__private::mark_game_thread();
             let _phase = mod_api::__private::PhaseOwner::scope(mod_api::__private::ModPhase::World);
             let fire = |host: &Client, kind| {
                 let mut title = Text::literal("unchanged title");
@@ -90,26 +93,53 @@ fn compiled_toast_control_runs_through_the_unmodified_wasm_dispatch() {
                 ToastKind::Tutorial,
                 ToastKind::System,
                 ToastKind::Other,
+                ToastKind::Mod,
             ];
             assert_eq!(
                 kinds.map(|kind| fire(&Client::default(), kind)),
-                [true, true, true, false, false]
+                [true, true, true, false, false, false]
             );
+            // Every default-on category can be restored individually.
+            for (key, kind) in [
+                ("block_advancements", ToastKind::Advancement),
+                ("block_recipes", ToastKind::Recipe),
+                ("block_tutorial", ToastKind::Tutorial),
+            ] {
+                let client = Client {
+                    override_key: Some((key, false)),
+                    ..Client::default()
+                };
+                assert!(!fire(&client, kind), "{key} did not restore its toast");
+            }
+
+            // Each explicit switch is tested with every other setting off.
+            for (key, expected) in [
+                ("block_advancements", [true, false, false, false, false, false]),
+                ("block_recipes", [false, true, false, false, false, false]),
+                ("block_tutorial", [false, false, true, false, false, false]),
+                ("block_system", [false, false, false, true, false, false]),
+                ("block_other", [false, false, false, false, true, true]),
+                ("block_standard", [true, true, true, true, false, false]),
+                ("block_all", [true; 6]),
+            ] {
+                let client = Client {
+                    override_key: Some((key, true)),
+                    all_off: true,
+                    ..Client::default()
+                };
+                assert_eq!(kinds.map(|kind| fire(&client, kind)), expected, "{key}");
+            }
             let client = Client {
-                disabled: false,
-                override_key: Some(("block_recipes", false)),
+                all_off: true,
+                ..Client::default()
             };
-            assert!(!fire(&client, ToastKind::Recipe));
-            let client = Client {
-                disabled: false,
-                override_key: Some(("block_all", true)),
-            };
-            assert_eq!(kinds.map(|kind| fire(&client, kind)), [true; 5]);
+            assert_eq!(kinds.map(|kind| fire(&client, kind)), [false; 6]);
             let client = Client {
                 disabled: true,
                 override_key: Some(("block_all", true)),
+                ..Client::default()
             };
-            assert_eq!(kinds.map(|kind| fire(&client, kind)), [false; 5]);
+            assert_eq!(kinds.map(|kind| fire(&client, kind)), [false; 6]);
         });
     });
 }
